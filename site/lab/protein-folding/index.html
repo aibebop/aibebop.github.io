@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ubiquitin folding</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #e9e3d8; --dim: rgba(233, 227, 216, 0.58); --faint: rgba(233, 227, 216, 0.34);
+    --line: rgba(233, 227, 216, 0.14); --accent: #e8c69a; --panel: rgba(14, 14, 15, 0.42);
+    --sans: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+  }
+  html, body { margin: 0; height: 100%; background: #0b0b0c; color: var(--ink); font-family: var(--sans); overflow: hidden; -webkit-font-smoothing: antialiased; }
+  #view { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; touch-action: none; }
+  #view.grabbing { cursor: grabbing !important; }
+  .head { position: fixed; left: 28px; top: 24px; pointer-events: none; max-width: min(560px, calc(100vw - 56px)); }
+  .head h1 { margin: 0; font-weight: 500; font-size: 17px; letter-spacing: 0.01em; color: var(--ink); }
+  .head .hint { margin: 6px 0 0; font-size: 13px; color: var(--dim); line-height: 1.45; }
+  .truth { position: fixed; left: 28px; bottom: 22px; font-size: 11.5px; color: var(--faint); pointer-events: none; }
+  .controls { position: fixed; left: 28px; bottom: 50px; display: flex; flex-direction: column; gap: 10px; font-size: 12px; color: var(--dim); }
+  .row { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+  .temp { display: grid; grid-template-columns: auto 160px auto auto; justify-content: start; align-items: center; gap: 10px; }
+  #btn-heat { min-width: 104px; margin-left: 4px; }
+  .timeline { position: fixed; left: 500px; right: 226px; bottom: 50px; max-width: 900px; margin: 0 auto; display: flex; align-items: center; gap: 12px; }
+  .timeline .track { position: relative; flex: 1; height: 30px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); backdrop-filter: blur(6px); overflow: hidden; }
+  #tl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #scrub { position: absolute; inset: 0; width: 100%; height: 100%; cursor: ew-resize; }
+  #scrub::-webkit-slider-runnable-track { height: 30px; border-radius: 0; background: transparent; }
+  #scrub::-webkit-slider-thumb { width: 3px; height: 30px; border-radius: 0; margin-top: 0; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45); }
+  #scrub::-moz-range-track { height: 30px; border-radius: 0; background: transparent; }
+  #scrub::-moz-range-thumb { width: 3px; height: 30px; border-radius: 0; }
+  #scrub:focus-visible { outline: none; }
+  .track:focus-within { border-color: rgba(232, 198, 154, 0.6); }
+  #btn-pause { min-width: 64px; }
+  #tl-time { font: 500 11.5px var(--mono); color: var(--dim); min-width: 96px; white-space: nowrap; }
+  .temp span { font-size: 11px; color: var(--faint); }
+  input[type=range] { -webkit-appearance: none; appearance: none; width: 160px; height: 18px; background: transparent; margin: 0; }
+  input[type=range]::-webkit-slider-runnable-track { height: 3px; border-radius: 2px; background: linear-gradient(90deg, #5d8fc4, #6e6a63 46%, #d0643f); }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 13px; height: 13px; border-radius: 50%; background: var(--ink); margin-top: -5px; box-shadow: 0 0 0 3px rgba(0,0,0,0.35); }
+  input[type=range]::-moz-range-track { height: 3px; border-radius: 2px; background: linear-gradient(90deg, #5d8fc4, #6e6a63 46%, #d0643f); }
+  input[type=range]::-moz-range-thumb { width: 13px; height: 13px; border: 0; border-radius: 50%; background: var(--ink); }
+  button { font: inherit; font-size: 12px; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 6px 13px; cursor: pointer; transition: border-color .2s, background .2s; backdrop-filter: blur(6px); }
+  button:hover { border-color: rgba(233, 227, 216, 0.4); }
+  button:focus-visible, input:focus-visible { outline: 1px solid var(--accent); outline-offset: 2px; }
+  button:disabled { opacity: 0.38; cursor: default; border-color: var(--line); }
+  #btn-sound[data-on=false] { border-color: rgba(232, 198, 154, 0.55); color: var(--accent); }
+  .instr { position: fixed; right: 24px; bottom: 22px; width: 168px; font-size: 11px; color: var(--dim); background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 10px 9px; backdrop-filter: blur(8px); }
+  .instr canvas#cmap { width: 148px; height: 148px; image-rendering: pixelated; display: block; border-radius: 3px; }
+  .instr .cap { display: flex; justify-content: space-between; margin: 5px 0 9px; font-size: 10px; color: var(--faint); }
+  .instr .stat { display: flex; justify-content: space-between; align-items: baseline; margin-top: 3px; }
+  .instr .stat b { font: 500 12.5px var(--mono); color: var(--ink); }
+  .instr .stat i { font-style: normal; color: var(--faint); font-size: 10px; margin-left: 3px; }
+  .instr canvas#spark { width: 148px; height: 22px; display: block; margin: 3px 0 4px; }
+  #phase { margin-bottom: 8px; color: var(--accent); font-size: 11px; letter-spacing: 0.02em; }
+  .lab { position: fixed; left: 0; top: 0; font-size: 12px; color: var(--ink); pointer-events: none; white-space: nowrap; transition: opacity .4s; opacity: 0; text-shadow: 0 1px 6px rgba(0,0,0,0.9); }
+  #leaders { position: fixed; inset: 0; pointer-events: none; }
+  #leaders line { stroke: rgba(233, 227, 216, 0.38); stroke-width: 1; transition: opacity .4s; }
+  .lab.small { font-size: 11px; color: var(--dim); }
+  #lab-res { font-family: var(--mono); font-size: 11.5px; color: var(--accent); transition: none; }
+  #fail[hidden] { display: none; }
+  #fail { position: fixed; inset: 0; display: grid; place-items: center; font-size: 15px; color: var(--ink); }
+  @media (max-width: 1320px) { .timeline { left: 28px; bottom: 128px; max-width: none; } }
+  @media (max-width: 760px) {
+    .timeline { left: 16px; right: 16px; bottom: 164px; flex-wrap: wrap; row-gap: 8px; }
+    .timeline .track { order: 3; flex: 0 0 100%; box-sizing: border-box; }
+    #tl-time { margin-left: auto; min-width: 0; }
+    .controls { right: 16px; }
+    .head { left: 16px; top: 16px; } .controls { left: 16px; bottom: 44px; } .truth { left: 16px; right: 16px; bottom: 14px; }
+    .instr { right: 16px; bottom: auto; top: 96px; transform: scale(0.85); transform-origin: top right; }
+  }
+</style>
+<script>if(/[?&]embed\b/.test(location.search))document.documentElement.classList.add('embed')</script><style>.embed :is(.head,.controls,.timeline,.truth,.instr){display:none!important}</style>
+</head>
+<body>
+<canvas id="view" aria-label="Live simulation of the protein ubiquitin folding"></canvas>
+<div id="fail" hidden></div>
+
+<header class="head">
+  <h1>Ubiquitin folds</h1>
+  <p class="hint">Drag a residue to pull it, the background to turn the view, the timeline to rewind.</p>
+</header>
+
+<svg id="leaders" width="100%" height="100%" aria-hidden="true"><line id="ln-n"/><line id="ln-c"/><line id="ln-helix"/><line id="ln-sheet"/></svg>
+<div class="lab small" id="lab-n">N-terminus</div>
+<div class="lab small" id="lab-c">C-terminus, Gly76</div>
+<div class="lab" id="lab-helix">α-helix</div>
+<div class="lab" id="lab-sheet">β-sheet</div>
+<div class="lab" id="lab-res"></div>
+
+<div class="controls">
+  <div class="temp"><span>cold</span><input id="temp" type="range" min="0.3" max="1.6" step="0.01" value="0.7" aria-label="Temperature"><span>melting</span><button id="btn-heat" title="Shortcut: H">Heat it up</button></div>
+  <div class="row">
+    <button id="btn-stretch" title="Shortcut: space">Stretch and release</button>
+    <button id="btn-atoms" title="Full-atom structure, shown once the fold is complete. Shortcut: A" disabled>Atoms off</button>
+    <button id="btn-labels" title="Shortcut: L">Labels off</button>
+    <button id="btn-sound" data-on="false">Enable sound</button>
+  </div>
+</div>
+<div class="timeline">
+  <button id="btn-pause" title="Shortcut: P">Pause</button>
+  <button id="btn-restart" title="Start again from the loose chain. Shortcut: R">Restart</button>
+  <div class="track"><canvas id="tl"></canvas><input id="scrub" type="range" min="0" max="1" step="1" value="1" aria-label="Timeline of the run"></div>
+  <span id="tl-time">0.0 s</span>
+</div>
+<div class="truth">Coarse-grained model: one bead per residue, native contacts from PDB 1UBQ. Time is not to scale.</div>
+
+<aside class="instr" aria-label="Instruments">
+  <div id="phase">folding</div>
+  <canvas id="cmap" width="76" height="76"></canvas>
+  <div class="cap"><span>distances</span><span>native contacts</span></div>
+  <div class="stat"><span>Native contacts Q</span><b id="q-val">0.00</b></div>
+  <canvas id="spark" width="296" height="44"></canvas>
+  <div class="stat"><span>Radius of gyration</span><span><b id="rg-val">0.0</b><i>Å</i></span></div>
+  <div class="stat"><span>Temperature</span><span><b id="t-val">0.70</b><i>T<sub>f</sub> ≈ 1.05</i></span></div>
+</aside>
+
+<script src="scripts/ubq-data.js"></script>
+<script src="scripts/sim.js"></script>
+<script src="scripts/render.js"></script>
+<script src="scripts/sound.js"></script>
+<script src="scripts/app.js"></script>
+<script src="../home-link.js"></script>
+</body>
+</html>

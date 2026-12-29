@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The back of the disk, lifted over the hole</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400&family=IBM+Plex+Sans:wght@200;300;400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #e6eaf2;
+    --dim: #97a2b6;
+    --faint: #5d677a;
+    --line: rgba(200, 212, 235, 0.16);
+    --plate: rgba(7, 9, 14, 0.62);
+    --accent: #cfe0ff;
+    --sans: "IBM Plex Sans", -apple-system, "Helvetica Neue", sans-serif;
+    --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; color: var(--ink); font-family: var(--sans); font-weight: 300; }
+  canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+  #gl { cursor: grab; touch-action: none; }
+  #gl.dragging { cursor: grabbing; }
+  #overlay { pointer-events: none; }
+
+  #title { position: fixed; left: 28px; top: 22px; pointer-events: none; max-width: 46vw; }
+  #title h1 { margin: 0; font-size: 15px; font-weight: 300; letter-spacing: 0.02em; color: var(--ink); opacity: 0.9; }
+  #title p { margin: 5px 0 0; font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.03em; color: var(--dim); }
+
+  #readout { position: fixed; left: 28px; bottom: 20px; font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.03em; color: var(--faint); pointer-events: none; font-variant-numeric: tabular-nums; }
+  #soundNote { position: fixed; left: 28px; bottom: 40px; font-family: var(--mono); font-size: 10.5px; color: var(--dim); pointer-events: none; }
+
+  #panel { position: fixed; right: 20px; top: 18px; width: 248px; background: var(--plate); border: 1px solid var(--line); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); padding: 10px 14px 12px; font-size: 11.5px; }
+  #panel.collapsed { width: auto; padding: 0; background: none; border: none; backdrop-filter: none; }
+  #panel.collapsed #panelBody { display: none; }
+  #panelToggle { all: unset; cursor: pointer; float: right; font-family: var(--mono); font-size: 10px; letter-spacing: 0.06em; color: var(--dim); padding: 2px 0; }
+  #panel.collapsed #panelToggle { float: none; padding: 6px 10px; border: 1px solid var(--line); background: var(--plate); }
+  #panelToggle:hover, #panelToggle:focus-visible { color: var(--ink); }
+  .row { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 2px 8px; margin-top: 9px; }
+  .row label { color: var(--ink); opacity: 0.86; }
+  .row output { font-family: var(--mono); font-size: 10.5px; color: var(--dim); font-variant-numeric: tabular-nums; }
+  .row input[type=range] { grid-column: 1 / -1; }
+  input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 14px; background: none; margin: 0; cursor: pointer; }
+  input[type=range]::-webkit-slider-runnable-track { height: 1px; background: rgba(200, 212, 235, 0.38); }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 9px; height: 9px; border-radius: 50%; background: var(--ink); margin-top: -4px; }
+  input[type=range]::-moz-range-track { height: 1px; background: rgba(200, 212, 235, 0.38); }
+  input[type=range]::-moz-range-thumb { width: 9px; height: 9px; border: none; border-radius: 50%; background: var(--ink); }
+  input[type=range]:focus-visible { outline: 1px solid var(--accent); outline-offset: 2px; }
+  .check { display: flex; justify-content: space-between; align-items: center; margin-top: 9px; cursor: pointer; }
+  .check input { appearance: none; -webkit-appearance: none; width: 24px; height: 12px; border: 1px solid rgba(200, 212, 235, 0.45); border-radius: 7px; position: relative; margin: 0; cursor: pointer; }
+  .check input::after { content: ""; position: absolute; left: 2px; top: 2px; width: 6px; height: 6px; border-radius: 50%; background: var(--dim); transition: transform 0.15s, background 0.15s; }
+  .check input:checked::after { transform: translateX(12px); background: var(--ink); }
+  .check input:focus-visible { outline: 1px solid var(--accent); outline-offset: 2px; }
+  .buttons { display: flex; gap: 8px; margin-top: 12px; }
+  .buttons button { all: unset; flex: 1; text-align: center; cursor: pointer; padding: 5px 0; border: 1px solid rgba(200, 212, 235, 0.3); font-size: 11px; color: var(--ink); }
+  .buttons button:hover, .buttons button:focus-visible { border-color: var(--ink); }
+  .buttons button.on { color: var(--accent); border-color: rgba(207, 224, 255, 0.6); }
+  .note { margin: 5px 0 0; font-family: var(--mono); font-size: 9.5px; color: var(--faint); }
+  #real { margin-top: 12px; padding-top: 9px; border-top: 1px solid var(--line); font-size: 10.5px; line-height: 1.5; color: var(--dim); }
+  #real h2 { margin: 0 0 3px; font-size: 10.5px; font-weight: 400; color: var(--ink); letter-spacing: 0.02em; }
+  #real p { margin: 2px 0 0; }
+  #real b { font-weight: 400; color: var(--ink); opacity: 0.85; }
+
+  #checks { position: fixed; left: 28px; top: 78px; width: min(760px, 62vw); background: rgba(5, 7, 11, 0.86); border: 1px solid var(--line); padding: 14px 18px; font-family: var(--mono); font-size: 11px; line-height: 1.5; }
+  #checks h2 { margin: 0 0 8px; font-size: 12px; font-weight: 400; }
+  #checks .chk { margin-top: 8px; }
+  #checks .pass b { color: #9fe0b4; font-weight: 400; }
+  #checks .fail b { color: #ff8f7a; font-weight: 400; }
+  #checks pre { margin: 2px 0 0 0; color: var(--dim); font: inherit; font-size: 10.5px; white-space: pre-wrap; }
+  #fatal { position: fixed; inset: 0; display: grid; place-items: center; font-size: 14px; }
+  [hidden] { display: none !important; }
+</style>
+<script>if(/[?&]embed\b/.test(location.search))document.documentElement.classList.add('embed');if(/[?&]check\b/.test(location.search))document.documentElement.classList.add('checking')</script><style>.embed :is(#title,#panel,#readout,#soundNote),.checking :is(#title,#panel,#readout,#soundNote){display:none!important}.checking #checks{left:0;top:0;max-height:100%;overflow:auto;padding:24px 28px 76px}@media(max-width:47.99rem){.checking #checks{width:100%;border:0;padding-inline:20px}}</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<canvas id="overlay"></canvas>
+
+<header id="title">
+  <h1>The back of the disk, lifted over the hole</h1>
+  <p>Drag to orbit · wheel to change distance · G toggles gravity · 1–5 views</p>
+</header>
+
+<aside id="panel" aria-label="Controls">
+  <button id="panelToggle" aria-expanded="true">Hide</button>
+  <div id="panelBody">
+    <div class="row"><label for="grav">Gravity</label><output id="gravV">0.00</output>
+      <input id="grav" type="range" min="0" max="1" step="0.001" value="0"></div>
+    <label class="check">Doppler and redshift<input id="shift" type="checkbox" checked></label>
+    <div class="row"><label for="temp">Disk temperature</label><output id="tempV">1500 K</output>
+      <input id="temp" type="range" min="800" max="4000" step="25" value="1500"></div>
+    <div class="row"><label for="ev">Exposure</label><output id="evV">+0.0 EV</output>
+      <input id="ev" type="range" min="-3" max="3" step="0.05" value="0"></div>
+    <div class="row"><label for="rout">Disk outer radius</label><output id="routV">20 M</output>
+      <input id="rout" type="range" min="8" max="30" step="1" value="20"></div>
+    <label class="check">Labels<input id="labels" type="checkbox"></label>
+    <div class="buttons">
+      <button id="tour" type="button">Tour playing</button>
+      <button id="sound" type="button">Enable sound</button>
+    </div>
+    <p class="note">Sound is a sonification made in code, not a recording.</p>
+    <div id="real">
+      <h2>What is real</h2>
+      <p><b>Computed:</b> a null geodesic per pixel, the static observer's frame, the shift g with T<sub>obs</sub> = g·T and I ∝ g⁴, the Page–Thorne flux profile, all image orders, the lensed sky.</p>
+      <p><b>Chosen:</b> the temperature scale and the 1900 K white point, the turbulence texture and soft outer edge, exposure, tone curve, bloom and grain, the star field (procedural, not the real sky), the slider's scaling of mass at fixed disk size.</p>
+      <p><b>Left out:</b> spin, disk thickness, light-travel delay.</p>
+    </div>
+  </div>
+</aside>
+
+<div id="soundNote" hidden>Sonification on: pitch follows orbital frequency × g, loudness follows g⁴</div>
+<div id="readout"></div>
+<div id="checks" hidden></div>
+<div id="fatal" hidden></div>
+
+<script src="src/shaders/trace.glsl.js"></script>
+<script src="src/shaders/post.glsl.js"></script>
+<script src="src/physics.js"></script>
+<script src="src/labels.js"></script>
+<script src="src/audio.js"></script>
+<script src="src/checks.js"></script>
+<script src="src/main.js"></script>
+<script src="../home-link.js"></script>
+</body>
+</html>

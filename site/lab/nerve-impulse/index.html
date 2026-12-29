@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A nerve impulse, from the inside</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root { --i: 237, 230, 216; --p: 6, 7, 8; --bg: #05080a; --veil: 0.82; --glass: 0.72;
+    --accent: #f0b458; --ink: rgb(var(--i)); --dim: rgba(var(--i), 0.5); --line: rgba(var(--i), 0.14); }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); overflow: hidden;
+    font-family: 'Inter', system-ui, sans-serif; font-size: 12px; -webkit-font-smoothing: antialiased; }
+  canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+  #ov { cursor: grab; touch-action: none; }
+  body.dragging, body.dragging * { cursor: grabbing !important; }
+  #scrim { position: fixed; inset: 0; pointer-events: none;
+    background: linear-gradient(to top, rgba(var(--p), var(--veil)), rgba(var(--p), 0) 34%), linear-gradient(to bottom, rgba(var(--p), calc(var(--veil) * 0.66)), rgba(var(--p), 0) 16%); }
+  header { position: fixed; left: 32px; top: 26px; pointer-events: none; }
+  h1 { margin: 0; font: 400 23px/1.1 'Instrument Serif', serif; letter-spacing: 0.005em; display: flex; align-items: center; gap: 11px; }
+  .seal { width: 21px; height: 21px; flex: none; }
+  #hint { margin: 7px 0 0; font-size: 11.5px; color: var(--dim); }
+  #words { position: fixed; left: 32px; bottom: 120px; max-width: min(900px, 62vw); pointer-events: none; }
+  #caption { margin: 0; font: 400 38px/1.12 'Instrument Serif', serif; letter-spacing: -0.005em; text-wrap: balance; }
+  #caption.in { animation: rise 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+  @keyframes rise { from { opacity: 0; transform: translateY(12px); } }
+  /* The opening: the title large over the first picture, the corner header held back. */
+  body.opening #caption { font-size: clamp(52px, 6.6vw, 108px); line-height: 1.0; letter-spacing: -0.018em; }
+  body.opening #sub { font-size: 15px; margin-top: 18px; }
+  header { transition: opacity 1s; }
+  body.opening header { opacity: 0; }
+  #gl { animation: dawn 1.8s ease-out both; }
+  @keyframes dawn { from { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { #gl, #caption.in, .snd.invite #cue, .snd.invite #bSound { animation: none; } }
+  #sub { margin: 10px 0 0; font-size: 13px; line-height: 1.5; color: rgba(var(--i), 0.76); min-height: 18px; max-width: 640px; }
+  /* The dock and its grid let the pointer through, so only the controls themselves ever block a drag. */
+  #dock { position: fixed; right: 24px; top: 24px; width: 294px; display: grid; gap: 12px; pointer-events: none; user-select: none; -webkit-user-select: none; }
+  #console { display: grid; grid-template-columns: repeat(5, 54px); gap: 6px; }
+  .c1 { grid-column: span 1; } .c2 { grid-column: span 2; } .c3 { grid-column: span 3; } .c5 { grid-column: span 5; }
+  .cap { display: flex; align-items: center; gap: 8px; height: 15px; margin-top: 5px;
+    font: 500 9px/1 'Inter', sans-serif; letter-spacing: 0.18em; text-transform: uppercase; color: rgba(var(--i), 0.44); }
+  .cap:first-child { margin-top: 0; }
+  .cap:not(:empty)::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+  button { font: inherit; color: inherit; pointer-events: auto; cursor: pointer; margin: 0; }
+  button:focus-visible, input:focus-visible, summary:focus-visible { outline: 1.5px solid rgba(var(--i), 0.7); outline-offset: 2px; }
+  .tile { height: 52px; padding: 7px 0 0; display: grid; justify-items: center; align-content: start; gap: 5px;
+    color: rgba(var(--i), 0.72); background: rgba(var(--p), 0.55); border: 1px solid var(--line); border-radius: 11px;
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); transition: color 0.15s, border-color 0.15s, background 0.15s, box-shadow 0.15s; }
+  .tile svg, .seg svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  .tile .lb { font-size: 9.5px; line-height: 1; letter-spacing: 0.02em; }
+  .tile:hover { color: var(--ink); border-color: rgba(var(--i), 0.42); background: rgba(var(--i), 0.07); }
+  .tile.on { color: var(--accent); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 13%, rgba(var(--p), 0.6)); }
+  #bReset.far { color: var(--ink); border-color: rgba(var(--i), 0.75); box-shadow: 0 0 0 4px rgba(var(--i), 0.08); }
+  /* The sound tile shows what a click will do: mute while sounding, play while silent. */
+  #bSound .i-mute, #bSound.sounding .i-play { display: none; }
+  #bSound.sounding .i-mute { display: block; }
+  #bSound .lb { font-size: 9px; letter-spacing: 0; }
+  .snd { position: relative; display: grid; }
+  #cue { position: absolute; right: calc(100% + 12px); top: 50%; transform: translateY(-50%); display: none; align-items: center; gap: 10px; white-space: nowrap;
+    font: italic 400 18px/1 'Instrument Serif', serif; color: var(--accent); }
+  #cue::after { content: ''; width: 30px; height: 1px; background: currentColor; opacity: 0.7; }
+  .snd.invite #cue { display: flex; animation: beckon 2.6s ease-in-out infinite; }
+  .snd.invite:hover #cue { visibility: hidden; }
+  .snd.invite #bSound { color: var(--accent); border-color: var(--accent); animation: ring 2.6s ease-out infinite; }
+  @keyframes ring { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 50%, transparent); } 70%, 100% { box-shadow: 0 0 0 9px color-mix(in srgb, var(--accent) 0%, transparent); } }
+  @keyframes beckon { 0%, 100% { opacity: 0.6; } 50% { opacity: 1; } }
+  #swatches { height: 52px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 14px; pointer-events: auto;
+    background: rgba(var(--p), 0.55); border: 1px solid var(--line); border-radius: 11px; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+  .swatch { width: 28px; height: 28px; padding: 0; border-radius: 50%; border: 1px solid var(--line); box-shadow: inset 0 0 0 3px rgb(var(--p)); transition: border-color 0.15s; }
+  .swatch:hover { border-color: rgba(var(--i), 0.5); }
+  .swatch.on { border-color: var(--accent); }
+  #panel { max-height: calc(100vh - 300px); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent;
+    padding: 14px 14px 16px; display: grid; gap: 12px; box-sizing: border-box; pointer-events: auto; cursor: grab;
+    background: rgba(var(--p), var(--glass)); border: 1px solid var(--line); border-radius: 14px;
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+  #panel[hidden] { display: none; }
+  .row { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 3px 8px; color: var(--ink); font-size: 11.5px; }
+  .row output { color: var(--dim); font-variant-numeric: tabular-nums; font-size: 11px; }
+  .row input[type=range] { grid-column: 1 / 3; width: 100%; margin: 0; accent-color: var(--ink); height: 14px; cursor: pointer; }
+  #real { pointer-events: auto; }
+  #real > summary { display: flex; align-items: center; gap: 8px; height: 15px; cursor: pointer; list-style: none;
+    font: 500 9px/1 'Inter', sans-serif; letter-spacing: 0.18em; text-transform: uppercase; color: rgba(var(--i), 0.44); transition: color 0.15s; }
+  #real > summary::-webkit-details-marker { display: none; }
+  #real > summary::after { content: ''; flex: 1; height: 1px; background: var(--line); order: 1; }
+  #real > summary::before { content: '+'; order: 2; font-size: 13px; letter-spacing: 0; }
+  #real[open] > summary::before { content: '\2212'; }
+  #real > summary:hover, #real[open] > summary { color: var(--ink); }
+  #real > div { margin-top: 10px; padding: 12px 14px 14px; max-height: calc(100vh - 330px); overflow-y: auto; box-sizing: border-box; scrollbar-width: thin; scrollbar-color: var(--line) transparent;
+    color: var(--dim); line-height: 1.5; font-size: 11.5px; cursor: grab;
+    background: rgba(var(--p), var(--glass)); border: 1px solid var(--line); border-radius: 14px; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+  #real b { color: var(--ink); font-weight: 500; }
+  kbd { font: 500 10px/1 'Inter', sans-serif; color: var(--dim); border: 1px solid var(--line); border-radius: 5px; padding: 3px 5px; min-width: 9px; text-align: center; }
+  #tip { position: fixed; left: 0; top: 0; z-index: 5; width: max-content; max-width: 230px; padding: 8px 11px 9px; pointer-events: none; opacity: 0; transition: opacity 0.12s;
+    font-size: 11.5px; line-height: 1.45; color: rgba(var(--i), 0.74); background: rgba(14, 15, 16, 0.94); border: 1px solid var(--line); border-radius: 10px; }
+  #tip.show { opacity: 1; }
+  #tip b { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 3px; font-weight: 500; color: var(--ink); }
+  #checks { display: none; position: fixed; inset: 0; margin: 0; padding: 40px; overflow: auto; color: #ede6d8;
+    font: 13px/1.7 ui-monospace, Menlo, monospace; background: #060606; white-space: pre-wrap; }
+  body.checking #checks { display: block; }
+  body.checking header, body.checking #words, body.checking #dock, body.checking #tip { display: none; }
+  #checks .pass { color: #9fe0b0; } #checks .fail { color: #ff8a70; }
+</style>
+<script>if(/[?&]embed\b/.test(location.search))document.documentElement.classList.add('embed')</script><style>.embed :is(header,#dock,#tip){display:none!important}</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="scrim"></div>
+<canvas id="ov"></canvas>
+<header>
+  <h1>A nerve impulse, from the inside
+    <svg class="seal" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="1" width="22" height="22" rx="3.5" fill="#b5341f"/><path d="M4 15.5h4.2c1.7 0 1.9-10 3.5-10s1.7 13.5 3.4 13.5c1.5 0 1.6-3.5 4.9-3.5" fill="none" stroke="#f4ecdc" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></h1>
+  <p id="hint">Click the axon to pluck it · drag to look around · scroll to zoom</p>
+</header>
+<div id="words">
+  <p id="caption"></p>
+  <p id="sub"></p>
+</div>
+<div id="dock">
+  <div id="console">
+    <span class="cap c5">Watch</span>
+    <button id="bTour" class="tile" data-name="Guided tour" data-key="T" data-tip="Plays every scene in turn."><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.6"/><path d="M10.2 8.4l5.6 3.6-5.6 3.6z" fill="currentColor" stroke="none"/></svg><span class="lb">Tour</span></button>
+    <button id="bBare" class="tile" data-name="Bare axon" data-key="1" data-tip="One pulse runs down a plain nerve fibre."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12h19"/><circle cx="9" cy="12" r="2.3" fill="currentColor" stroke="none"/></svg><span class="lb">Bare</span></button>
+    <button id="bMyel" class="tile" data-name="Myelinated axon" data-key="2" data-tip="The same fibre in an insulating sheath: far faster."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1.5 12h21"/><rect x="3.4" y="8.4" width="4.8" height="7.2" rx="2.4"/><rect x="9.6" y="8.4" width="4.8" height="7.2" rx="2.4"/><rect x="15.8" y="8.4" width="4.8" height="7.2" rx="2.4"/></svg><span class="lb">Myelin</span></button>
+    <button id="bRace" class="tile" data-name="Race" data-key="3" data-tip="Bare against myelinated, started at the same instant."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8.5h9.5M3 15.5h16.5"/><path d="M10.5 6l2.5 2.5-2.5 2.5M17.5 13l2.5 2.5-2.5 2.5"/></svg><span class="lb">Race</span></button>
+    <button id="bPause" class="tile" data-name="Pause" data-key="P" data-tip="Freeze the motion. Again to resume."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6.5v11M15 6.5v11"/></svg><span class="lb">Pause</span></button>
+    <span class="cap c2">Pluck</span><span class="cap c3">View</span>
+    <button id="bFire" class="tile" data-name="Stimulate" data-key="Space" data-tip="One pulse from the near end. Clicking the axon starts one where you click."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15.5h5c1.8 0 2-9.5 3.6-9.5s1.8 12.5 3.5 12.5c1.4 0 1.6-3 2.9-3H21"/></svg><span class="lb">Once</span></button>
+    <button id="bPair" class="tile" data-name="Stimulate twice" data-key="D" data-tip="Two pulses. The second fails if it comes too soon. The gap is set under More."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 15.5h2.6c1.3 0 1.4-9 2.6-9s1.3 12 2.6 12c1 0 1.1-3 2.2-3h.9c1.3 0 1.4-9 2.6-9s1.3 12 2.6 12c1 0 1.1-3 2.2-3H22"/></svg><span class="lb">Twice</span></button>
+    <button id="bInside" class="tile" data-name="Go inside" data-key="I" data-tip="Fly into the fibre and look along it. Again to come back out."><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.6"/><circle cx="12" cy="12" r="4.7"/><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"/></svg><span class="lb">Inside</span></button>
+    <button id="bReset" class="tile" data-name="Reset view" data-key="0" data-tip="Back to this scene&#39;s best angle. Double-clicking the picture does the same."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.6 8.6a7.6 7.6 0 1 1-1 4.9"/><path d="M5.2 4.2v4.7h4.7"/></svg><span class="lb">Reset</span></button>
+    <button id="bCollide" class="tile" data-name="Collision" data-key="C" data-tip="Two pulses run at each other. Neither survives."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12h6.5M21.5 12H15"/><path d="M6.6 9.4L9.2 12l-2.6 2.6M17.4 9.4L14.8 12l2.6 2.6"/><path d="M12 6.5v2M12 11v2M12 15.5v2"/></svg><span class="lb">Collide</span></button>
+    <span class="cap c1">Sound</span><span class="cap c3">Palette</span><span class="cap c1"></span>
+    <span class="snd invite"><button id="bSound" class="tile" data-name="Sound" data-key="M" data-tip="A sonification of the solver, not a recording: one note for each computed event."><svg class="i-mute" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.6h3l4-3.6v12l-4-3.6H4z"/><path d="M15.6 9.6l4.8 4.8M20.4 9.6l-4.8 4.8"/></svg><svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.6h3l4-3.6v12l-4-3.6H4z"/><path d="M14.8 9.2a4 4 0 0 1 0 5.6M17.5 6.6a7.6 7.6 0 0 1 0 10.8"/></svg><span class="lb">Sound on</span></button><span id="cue">Best with sound</span></span>
+    <div id="swatches" class="c3"></div>
+    <button id="bMore" class="tile" aria-expanded="false" aria-controls="panel" data-name="More" data-tip="Sliders: gap between stimuli, sheath, playback speed, strength, temperature, diameter."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h8.8M17.2 7H20M4 12h2.8M11.2 12H20M4 17h10.8M19.2 17h.8"/><circle cx="15" cy="7" r="2.1"/><circle cx="9" cy="12" r="2.1"/><circle cx="17" cy="17" r="2.1"/></svg><span class="lb">More</span></button>
+  </div>
+  <div id="panel" hidden>
+    <div class="row" data-name="Gap between two stimuli" data-tip="For Twice. Shorter: the second pulse shrinks, then fails."><span>Gap between two stimuli</span><output id="oInt"></output><input id="sInt" type="range" min="1" max="40" step="0.1"></div>
+    <div class="row" data-name="Sheath thickness" data-tip="For the myelinated axon. Thinner: the pulse slows, then stops."><span>Sheath thickness</span><output id="oSh"></output><input id="sSh" type="range" min="0" max="1" step="0.01"></div>
+    <div class="row" data-name="Playback speed" data-tip="Left: faster. Right: slow motion."><span>Playback speed</span><output id="oTs"></output><input id="sTs" type="range" min="-1.4" max="0.7" step="0.01"></div>
+    <div class="row" data-name="Stimulus strength" data-tip="Stronger: a second pulse can start sooner after the first."><span>Stimulus strength</span><output id="oStr"></output><input id="sStr" type="range" min="1" max="12" step="0.1"></div>
+    <div class="row" data-name="Temperature" data-tip="Warmer: the pulse gets quicker and shorter."><span>Temperature</span><output id="oT"></output><input id="sT" type="range" min="0" max="30" step="0.1"></div>
+    <div class="row" data-name="Axon diameter" data-tip="Thicker: the pulse travels faster."><span>Axon diameter</span><output id="oD"></output><input id="sD" type="range" min="2" max="20" step="0.5"></div>
+  </div>
+  <details id="real">
+    <summary>What is real</summary>
+    <div>
+      <b>Computed:</b> the cable equation with Hodgkin–Huxley channels. Voltage, gate states, currents, speed, threshold, the refractory failure and the order in which nodes fire all come from the solver.<br>
+      <b>Chosen:</b> each point is a channel drawn from the computed open probabilities, not a simulated molecule. Ions in transit are drawn where the computed current flows. Squid channels at the nodes at 20 × density, sheath 16 pF/cm and 290 MΩ·mm at g-ratio 0.7, rates scaled with temperature at Q₁₀ = 3, colours, depth of field, axial compression. Cinnabar rising to gold is depolarized membrane and open sodium channels, azurite is open potassium channels, malachite the undershoot, dark crimson the sodium channels that cannot yet reopen. The mist, silk and gold leaf behind the fibre are a backdrop. The sound is a sonification: one note per computed event, and each note draws one ripple where it happened. Ripples and the marks under the fibre are annotation, not something the axon does.<br>
+      <b>Left out:</b> concentration changes and pumps, the extracellular field, channel noise, other channel types, the real geometry of a paranode.
+    </div>
+  </details>
+</div>
+<div id="tip" role="tooltip"></div>
+<pre id="checks"></pre>
+<script src="src/hh.js"></script>
+<script src="src/checks.js"></script>
+<script src="src/shaders.js"></script>
+<script src="src/gl.js"></script>
+<script src="src/app.js"></script>
+<script src="../home-link.js"></script>
+</body>
+</html>

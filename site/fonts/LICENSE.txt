@@ -1,0 +1,11 @@
+The fonts in this folder are free fonts, cut down to the characters that this website shows (scripts/fonts/make.py).
+The cut-down files carry names of their own. All of them remain under the SIL Open Font License, https://openfontlicense.org
+
+inter-tight-latin-*.woff2, latin-transliteration.woff2
+  Inter Tight. Copyright 2022 The Inter Project Authors (https://github.com/rsms/inter-tight). OFL 1.1
+line-devanagari.woff2
+  Tiro Devanagari Sanskrit. Copyright 2020 The Indigo Project Authors (https://github.com/TiroTypeworks/Indigo). OFL 1.1
+line-tibetan.woff2
+  Copyright (c) 2006, Christopher J Fynn, who reserves the name "Jomolhari". OFL 1.0
+line-chinese.woff2, chinese-in-text.woff2
+  Noto Serif CJK and Noto Sans CJK. Copyright 2014-2021 Adobe (http://www.adobe.com/). OFL 1.1
